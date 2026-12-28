@@ -73,7 +73,7 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
     if(act==="material"){const video=kind==="Videos",body=val(video?"mu":"mb");need(val("mt"),val("ms"),body);
       if(video&&!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(body))throw new Error("Paste a YouTube link");
       await save("materials",{type:kind,title:val("mt"),subject:val("ms"),body},"added "+kind+": "+val("mt"))}
-    if(act==="remove"){if(!confirm("Remove this?"))return;const w=writeBatch(db);w.update(doc(db,b.dataset.col,b.dataset.id),{hidden:true,logId:logged(w,"removed from "+b.dataset.col)});await w.commit()}
+    if(act==="remove"){if(!await ask("Remove this?"))return;const w=writeBatch(db);w.update(doc(db,b.dataset.col,b.dataset.id),{hidden:true,logId:logged(w,"removed from "+b.dataset.col)});await w.commit()}
     await refresh();
   }
   return {render,click};
