@@ -12,13 +12,17 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
   const select=(id,opts)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join("")+'</select>';
 
   async function render(){
-    let h='<div class="pills">'+["Questions","Banners","Books","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
+    let h='<div class="pills">'+["Questions","Exam settings","Banners","Books","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
     if(kind==="Questions"){
       const extra=(await list("subjects")).map(d=>d.data().name);
       const subs=[...new Set(["English","Maths","Physics","Chemistry","Biology","Economics","Government","CRS",...extra])].map(s=>[s,s]);
       h+=select("ex",[["JAMB","JAMB"],["WAEC","WAEC"]])+select("sub",subs)+input("ns","New subject name")+btn("subject","Add subject")
        +'<input type="file" id="file" accept=".txt,.csv,.docx">'+area("raw","Or paste questions here")+btn("split","Split into questions")+'<div id="preview"></div>';
       h+=(await list("questions")).map(d=>item("questions",d,d.data().exam+" · "+d.data().subject,d.data().items.length+" questions")).join("");
+    }else if(kind==="Exam settings"){
+      h+=box('<h3>Questions for Premium students</h3><p>Free students always get 10 per subject.</p>'+select("se",[["JAMB","JAMB"],["WAEC","WAEC"]])+'English questions<input id="sen" type="number" min="1" placeholder="e.g. 60">Questions for each other subject<input id="sn" type="number" min="1" placeholder="e.g. 40">'+btn("settings","Save settings"));
+      const rows=(await list("materials","type",kind)).sort((a,b)=>(b.data().at?.seconds||0)-(a.data().at?.seconds||0));
+      h+=rows.map(d=>item("materials",d,d.data().exam,d.data().english+" English · "+d.data().count+" per other subject")).join("");
     }else if(kind==="Banners"){
       h+=box('<h3>New homepage banner</h3>Picture, best at 1200 × 600<input type="file" id="pic" accept="image/*">Opens<select id="link"><option value="./announcements.html">Announcements</option><option value="./test.html">Test</option><option value="./study.html">Study</option><option value="./pay.html">Premium</option></select>'+btn("banner","Publish banner"));
       h+=(await list("banners")).map(d=>box('<img src="'+esc(d.data().image)+'" style="width:100%;border-radius:10px" alt="Banner"><button class="btn red" data-up="remove" data-col="banners" data-id="'+esc(d.id)+'">Remove</button>')).join("");
@@ -60,6 +64,9 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
     if(act==="savequestions"){if(JSON.stringify(draft).length>900000)throw new Error("Too many at once. Upload in smaller parts.");
       await save("questions",{exam:val("ex"),subject:val("sub"),items:draft},"uploaded "+draft.length+" "+val("sub")+" questions");draft=[]}
     if(act==="banner"){const f=$("pic").files[0];need(f);await save("banners",{image:await wide(f),link:val("link")},"published a banner")}
+    if(act==="settings"){const [english,count]=["sen","sn"].map(i=>Math.floor(+val(i)));
+      if(!(english>0&&count>0))throw new Error("Enter both numbers");
+      await save("materials",{type:"Exam settings",exam:val("se"),english,count},"changed "+val("se")+" exam settings")}
     if(act==="subject"){need(val("ns"));await save("subjects",{name:val("ns")},"added subject "+val("ns"))}
     if(act==="book"){const f=$("cover").files[0];need(val("bt"),f);await save("books",{title:val("bt"),cover:await shrink(f)},"added book "+val("bt"))}
     if(act==="chapter"){need(val("ct"),val("cb"));await save("chapters",{bookId:val("bk"),title:val("ct"),body:val("cb")},"added chapter "+val("ct"))}
