@@ -12,7 +12,7 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
   const select=(id,opts)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join("")+'</select>';
 
   async function render(){
-    let h='<div class="pills">'+["Questions","Theory & Practical","Exam settings","Banners","Books","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
+    let h='<div class="pills">'+["Questions","Theory & Practical","Exam settings","Banners","Library books","Novel summaries","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
     if(kind==="Questions"){
       const extra=(await list("subjects")).map(d=>d.data().name);
       const subs=[...new Set(["English","Maths","Physics","Chemistry","Biology","Economics","Government","CRS",...extra])].map(s=>[s,s]);
@@ -29,11 +29,11 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
     }else if(kind==="Banners"){
       h+=box('<h3>New homepage banner</h3>Picture, best at 1200 × 600<input type="file" id="pic" accept="image/*">Opens<select id="link"><option value="./announcements.html">Announcements</option><option value="./test.html">Test</option><option value="./study.html">Study</option><option value="./pay.html">Premium</option></select>'+btn("banner","Publish banner"));
       h+=(await list("banners")).map(d=>box('<img src="'+esc(d.data().image)+'" style="width:100%;border-radius:10px" alt="Banner"><button class="btn red" data-up="remove" data-col="banners" data-id="'+esc(d.id)+'">Remove</button>')).join("");
-    }else if(kind==="Books"){
-      const books=await list("books"),chs=await list("chapters");
+    }else if(kind==="Library books"||kind==="Novel summaries"){const shelf=kind==="Library books"?"library":"summary";
+      const books=(await list("books")).filter(d=>(d.data().shelf||"library")===shelf),chs=await list("chapters");
       h+=box('<h3>New book</h3>'+input("bt","Book title")+'Cover picture<input type="file" id="cover" accept="image/*">'+btn("book","Add book"));
       if(books.length)h+=box('<h3>Add a chapter</h3>'+select("bk",books.map(d=>[d.id,d.data().title]))+input("ct","Chapter title")+area("cb","Chapter content")+btn("chapter","Save chapter"));
-      h+=books.map(d=>item("books",d,d.data().title,chs.filter(c=>c.data().bookId===d.id).length+" chapters")+chs.filter(c=>c.data().bookId===d.id).map(c=>item("chapters",c,"↳ "+c.data().title,"Chapter")).join("")).join("");
+      h+=books.map(d=>item("books",d,d.data().title,chs.filter(c=>c.data().bookId===d.id).length+" chapters")+'<button class="btn" data-up="move" data-id="'+esc(d.id)+'" data-to="'+(shelf==="library"?"summary":"library")+'">Move to '+(shelf==="library"?"Novel summaries":"Library books")+'</button><br><br>'+chs.filter(c=>c.data().bookId===d.id).map(c=>item("chapters",c,"↳ "+c.data().title,"Chapter")).join("")).join("");
     }else{
       const video=kind==="Videos";
       h+=box(input("mt","Title")+input("ms","Subject")+(video?input("mu","YouTube link"):area("mb","Content"))+btn("material","Save"));
@@ -74,8 +74,9 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
       if(!items.length||items.some(i=>!i.answer))throw new Error("Number each question and give it an Answer: line");
       if(f){if(items.length!==1)throw new Error("Add a diagram to one question at a time");items[0].image=await wide(f)}
       await save("materials",{type,subject,items},"uploaded "+items.length+" "+subject+" "+type+" questions");alert(items.length+" saved")}
+    if(act==="move"){const w=writeBatch(db);w.update(doc(db,"books",b.dataset.id),{shelf:b.dataset.to,logId:logged(w,"moved a book")});await w.commit()}
     if(act==="subject"){need(val("ns"));await save("subjects",{name:val("ns")},"added subject "+val("ns"))}
-    if(act==="book"){const f=$("cover").files[0];need(val("bt"),f);await save("books",{title:val("bt"),cover:await shrink(f)},"added book "+val("bt"))}
+    if(act==="book"){const f=$("cover").files[0];need(val("bt"),f);await save("books",{shelf:kind==="Library books"?"library":"summary",title:val("bt"),cover:await shrink(f)},"added book "+val("bt"))}
     if(act==="chapter"){need(val("ct"),val("cb"));await save("chapters",{bookId:val("bk"),title:val("ct"),body:val("cb")},"added chapter "+val("ct"))}
     if(act==="material"){const video=kind==="Videos",body=val(video?"mu":"mb");need(val("mt"),val("ms"),body);
       if(video&&!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(body))throw new Error("Paste a YouTube link");
