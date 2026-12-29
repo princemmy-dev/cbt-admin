@@ -84,7 +84,7 @@ aside.open{width:200px;box-shadow:8px 0 24px rgba(0,0,0,.2)}aside.open nav butto
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {uploads} from "./uploads.js";
+import {uploads} from "./uploads.js?v=16";
 import * as fs from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getFirestore,collection,doc,getDoc,getDocs,setDoc,deleteDoc,writeBatch,serverTimestamp,query,orderBy,limit,getCountFromServer} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyAQUGUvX55Dn4_jERqTTaKae74CuRkXgqY",authDomain:"cbt-300-plus.firebaseapp.com",projectId:"cbt-300-plus",appId:"1:749925363262:web:8d488cf23fb30a0146eb6f"});
