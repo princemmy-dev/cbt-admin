@@ -27,8 +27,8 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
       h+=box('<h3>WAEC theory and practical</h3>'+select("tk",[["Theory","Theory"],["Practical","Practical"]])+input("ts","Subject, e.g. Biology")+area("tx","1. Question\nAnswer: model answer\nMarking: point 1; point 2\n2. Next question")+'Diagram (optional, only when saving one question)<input type="file" id="tp" accept="image/*">'+btn("theory","Save"));
       for(const t of ["Theory","Practical"])h+=(await list("materials","type",t)).map(d=>item("materials",d,t+" · "+d.data().subject,d.data().items.length+" questions")).join("");
     }else if(kind==="Events"){
-      h+=box('<h3>Countdown to an event</h3>'+input("et","Event, e.g. UTME begins")+'Date<input id="ed" type="date">'+btn("event","Add event"));
-      h+=(await list("materials","type","Event")).map(d=>item("materials",d,d.data().title,d.data().date)).join("");
+      h+=box('<h3>Countdown to an event</h3>'+input("et","Event, e.g. UTME begins")+'Date<input id="ed" type="date">Time (optional)<input id="eh" type="time">Background colour<input id="ec" type="color" value="#064E3B" style="height:48px">Background picture (optional)<input id="ei" type="file" accept="image/*">'+btn("event","Add event"));
+      h+=(await list("materials","type","Event")).map(d=>item("materials",d,d.data().title,d.data().date)+'<button class="btn" data-up="bg" data-id="'+esc(d.id)+'">Apply the colour or picture above to this event</button><br><br>').join("");
     }else if(kind==="Banners"){
       h+=box('<h3>New homepage banner</h3>Picture, best at 1200 × 600<input type="file" id="pic" accept="image/*">Opens<select id="link"><option value="./announcements.html">Announcements</option><option value="./test.html">Test</option><option value="./study.html">Study</option><option value="./pay.html">Premium</option></select>'+btn("banner","Publish banner"));
       h+=box('<h3>How many banners show on the home page?</h3>'+select("bn",[1,2,3,4,5,6].map(x=>[x,x]))+btn("bcount","Save number"));
@@ -79,7 +79,8 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
       if(f){if(items.length!==1)throw new Error("Add a diagram to one question at a time");items[0].image=await wide(f)}
       await save("materials",{type,subject,items},"uploaded "+items.length+" "+subject+" "+type+" questions");alert(items.length+" saved")}
     if(act==="move"){const w=writeBatch(db);w.update(doc(db,"books",b.dataset.id),{shelf:b.dataset.to,logId:logged(w,"moved a book")});await w.commit()}
-    if(act==="event"){need(val("et"),val("ed"));await save("materials",{type:"Event",title:val("et"),date:val("ed")},"added event "+val("et"))}
+    if(act==="event"){need(val("et"),val("ed"));const f=$("ei").files[0];await save("materials",{type:"Event",title:val("et"),date:val("ed"),time:val("eh"),color:val("ec"),image:f?await wide(f):""},"added event "+val("et"))}
+    if(act==="bg"){const f=$("ei").files[0],w=writeBatch(db);w.update(doc(db,"materials",b.dataset.id),{color:val("ec"),image:f?await wide(f):"",logId:logged(w,"changed an event background")});await w.commit()}
     if(act==="bcount"){await save("materials",{type:"Banner settings",count:+val("bn")},"set "+val("bn")+" home banners");alert("Saved")}
     if(act==="subject"){need(val("ns"));await save("subjects",{name:val("ns")},"added subject "+val("ns"))}
     if(act==="book"){const f=$("cover").files[0];need(val("bt"),f);await save("books",{shelf:kind==="Library books"?"library":"summary",title:val("bt"),cover:await shrink(f)},"added book "+val("bt"))}
