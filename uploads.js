@@ -1,5 +1,5 @@
 // Uploads page for the admin panel
-import {parseText,parseCSV,problem} from "./parse-questions.js";
+import {parseText,parseCSV,parseTheory,problem} from "./parse-questions.js";
 export function uploads({db,fs,esc,box,logged,getMe,$}){
   const {collection,doc,getDocs,writeBatch,serverTimestamp,query,where}=fs;
   let kind="Questions",draft=[];
@@ -12,7 +12,7 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
   const select=(id,opts)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join("")+'</select>';
 
   async function render(){
-    let h='<div class="pills">'+["Questions","Exam settings","Banners","Books","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
+    let h='<div class="pills">'+["Questions","Theory & Practical","Exam settings","Banners","Books","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
     if(kind==="Questions"){
       const extra=(await list("subjects")).map(d=>d.data().name);
       const subs=[...new Set(["English","Maths","Physics","Chemistry","Biology","Economics","Government","CRS",...extra])].map(s=>[s,s]);
@@ -23,6 +23,9 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
       h+=box('<h3>Questions for Premium students</h3><p>Free students always get 10 per subject.</p>'+select("se",[["JAMB","JAMB"],["WAEC","WAEC"]])+'English questions<input id="sen" type="number" min="1" placeholder="e.g. 60">Questions for each other subject<input id="sn" type="number" min="1" placeholder="e.g. 40">'+btn("settings","Save settings"));
       const rows=(await list("materials","type",kind)).sort((a,b)=>(b.data().at?.seconds||0)-(a.data().at?.seconds||0));
       h+=rows.map(d=>item("materials",d,d.data().exam,d.data().english+" English · "+d.data().count+" per other subject")).join("");
+    }else if(kind==="Theory & Practical"){
+      h+=box('<h3>WAEC theory and practical</h3>'+select("tk",[["Theory","Theory"],["Practical","Practical"]])+input("ts","Subject, e.g. Biology")+area("tx","1. Question\nAnswer: model answer\nMarking: point 1; point 2\n2. Next question")+'Diagram (optional, only when saving one question)<input type="file" id="tp" accept="image/*">'+btn("theory","Save"));
+      for(const t of ["Theory","Practical"])h+=(await list("materials","type",t)).map(d=>item("materials",d,t+" · "+d.data().subject,d.data().items.length+" questions")).join("");
     }else if(kind==="Banners"){
       h+=box('<h3>New homepage banner</h3>Picture, best at 1200 × 600<input type="file" id="pic" accept="image/*">Opens<select id="link"><option value="./announcements.html">Announcements</option><option value="./test.html">Test</option><option value="./study.html">Study</option><option value="./pay.html">Premium</option></select>'+btn("banner","Publish banner"));
       h+=(await list("banners")).map(d=>box('<img src="'+esc(d.data().image)+'" style="width:100%;border-radius:10px" alt="Banner"><button class="btn red" data-up="remove" data-col="banners" data-id="'+esc(d.id)+'">Remove</button>')).join("");
@@ -41,7 +44,7 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
   function preview(){
     const bad=draft.filter(problem).length;
     $("preview").innerHTML=box('<b>'+draft.length+' questions found</b><small>'+(bad?bad+" need fixing. Correct the text and split again.":"Check them, then save.")+'</small>')
-     +draft.map((q,i)=>box('<b>Question '+(i+1)+'.</b> '+esc(q.q)+'<small>'+q.o.map((o,j)=>(j===q.a?"✔ ":"")+"ABCDE"[j]+". "+esc(o)).join("<br>")+'</small>'+(problem(q)?'<small style="color:#B91C1C">'+problem(q)+'</small>':""))).join("")
+     +draft.map((q,i)=>box('<b>Question '+(i+1)+'.</b> '+esc(q.q)+'<small>'+q.o.map((o,j)=>(j===q.a?"✔ ":"")+"ABCDE"[j]+". "+esc(o)).join("<br>")+(q.e?"<br><br>Explanation: "+esc(q.e):"")+'</small>'+(problem(q)?'<small style="color:#B91C1C">'+problem(q)+'</small>':""))).join("")
      +(draft.length&&!bad?btn("savequestions","Save all questions"):"");
   }
   const val=id=>$(id).value.trim();
@@ -67,6 +70,10 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
     if(act==="settings"){const [english,count]=["sen","sn"].map(i=>Math.floor(+val(i)));
       if(!(english>0&&count>0))throw new Error("Enter both numbers");
       await save("materials",{type:"Exam settings",exam:val("se"),english,count},"changed "+val("se")+" exam settings")}
+    if(act==="theory"){const items=parseTheory(val("tx")),subject=val("ts"),type=val("tk"),f=$("tp").files[0];need(subject);
+      if(!items.length||items.some(i=>!i.answer))throw new Error("Number each question and give it an Answer: line");
+      if(f){if(items.length!==1)throw new Error("Add a diagram to one question at a time");items[0].image=await wide(f)}
+      await save("materials",{type,subject,items},"uploaded "+items.length+" "+subject+" "+type+" questions");alert(items.length+" saved")}
     if(act==="subject"){need(val("ns"));await save("subjects",{name:val("ns")},"added subject "+val("ns"))}
     if(act==="book"){const f=$("cover").files[0];need(val("bt"),f);await save("books",{title:val("bt"),cover:await shrink(f)},"added book "+val("bt"))}
     if(act==="chapter"){need(val("ct"),val("cb"));await save("chapters",{bookId:val("bk"),title:val("ct"),body:val("cb")},"added chapter "+val("ct"))}
