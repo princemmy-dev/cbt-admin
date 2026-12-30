@@ -12,13 +12,16 @@ export function uploads({db,fs,esc,box,logged,getMe,$}){
   const select=(id,opts)=>'<select id="'+id+'">'+opts.map(o=>'<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>').join("")+'</select>';
 
   async function render(){
-    let h='<div class="pills">'+["Questions","Theory & Practical","Exam settings","Banners","Events","Library books","Subject combinations","Institutions","Novel summaries","Syllabus","Lesson notes","Videos"].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>';
+    let h=box([["Exams",["Questions","Theory & Practical","Exam settings"]],["Home page",["Banners","Events"]],["Study",["Library books","Novel summaries","Syllabus","Lesson notes","Videos","Subject combinations","Institutions"]]]
+      .map(g=>'<small style="margin:0 0 8px">'+g[0]+'</small><div class="pills">'+g[1].map(k=>'<button data-up="kind" class="'+(k===kind?"on":"")+'">'+k+'</button>').join("")+'</div>').join(""));
     if(kind==="Questions"){
-      const extra=(await list("subjects")).map(d=>d.data().name);
-      const subs=[...new Set(["English","Maths","Physics","Chemistry","Biology","Economics","Government","CRS",...extra])].map(s=>[s,s]);
-      h+=select("ex",[["JAMB","JAMB"],["WAEC","WAEC"]])+select("sub",subs)+input("ns","New subject name")+btn("subject","Add subject")+(await list("subjects")).map(d=>item("subjects",d,d.data().name,"Added subject")).join("")
-       +'<input type="file" id="file" accept=".txt,.csv,.docx">'+area("raw","Or paste questions here")+btn("split","Split into questions")+'<div id="preview"></div>';
-      h+=(await list("questions")).map(d=>item("questions",d,d.data().exam+" · "+d.data().subject,d.data().items.length+" questions")).join("");
+      const added=await list("subjects"),sets=await list("questions");
+      const names=[...new Set(["English","Maths","Physics","Chemistry","Biology","Economics","Government","CRS",...added.map(d=>d.data().name)])];
+      h+=box('<h3>1. Choose exam and subject</h3>'+select("ex",[["JAMB","JAMB"],["WAEC","WAEC"]])+select("sub",names.map(s=>[s,s]))
+        +'<details><summary style="cursor:pointer;font-weight:700;color:#15803D">Add or manage subjects</summary><br>'+input("ns","New subject name")+btn("subject","Add subject")+added.map(d=>item("subjects",d,d.data().name,sets.some(q=>q.data().subject===d.data().name)?"Has questions":"No questions yet. Hidden from students.")).join("")+'</details>');
+      h+=box('<h3>2. Add questions</h3><p style="margin-bottom:8px">Choose a file, or paste below.</p><input type="file" id="file" accept=".txt,.csv,.docx">'+area("raw","1. Question\nA. Option\nB. Option\nAnswer: A\nExplanation: why (optional)")+btn("split","Check questions"))+'<div id="preview"></div>';
+      const groups={};sets.forEach(d=>{const x=d.data();(groups[x.exam+" · "+x.subject]=groups[x.exam+" · "+x.subject]||[]).push(d)});
+      h+='<h3 style="margin:0 0 10px;padding:0;border:0">Saved questions</h3>'+(Object.keys(groups).sort().map(k=>box('<details><summary style="cursor:pointer;font-weight:700">'+esc(k)+' · '+groups[k].reduce((n,d)=>n+d.data().items.length,0)+' questions</summary><br>'+groups[k].map((d,n)=>item("questions",d,"Set "+(n+1),d.data().items.length+" questions")).join("")+'</details>')).join("")||box("Nothing saved yet."));
     }else if(kind==="Exam settings"){
       h+=box('<h3>Questions for Premium students</h3><p>Free students always get 10 per subject.</p>'+select("se",[["JAMB","JAMB"],["WAEC","WAEC"]])+'English questions<input id="sen" type="number" min="1" placeholder="e.g. 60">Questions for each other subject<input id="sn" type="number" min="1" placeholder="e.g. 40">'+btn("settings","Save settings"));
       const rows=(await list("materials","type",kind)).sort((a,b)=>(b.data().at?.seconds||0)-(a.data().at?.seconds||0));
